@@ -1,0 +1,78 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis-headless
+  labels:
+    project: roboshop
+    tier: db
+    component: redis
+spec:
+  ports:
+  - protocol: TCP
+    port: 6379
+    targetPort: 6379
+    
+  clusterIP: None # headless service
+  selector:
+    project: roboshop
+    tier: db
+    component: redis
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  labels: 
+    project: roboshop
+    tier: db
+    component: redis
+spec:
+  selector:
+    project: roboshop
+    tier: db
+    component: redis
+  ports:
+  - protocol: TCP
+    port: 6379
+    targetPort: 6379
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: web
+spec:
+  selector:
+    matchLabels:
+      project: roboshop
+      tier: db
+      component: redis
+  serviceName: "redis-headless"
+  replicas: 1 # by default is 1
+  template:
+    metadata:
+      labels:
+        project: roboshop
+        tier: db
+        component: redis
+    spec:
+      containers:
+      - name: redis
+        image: redis:7
+        ports:
+        - protocol: TCP
+          port: 6379
+          targetPort: 6379
+          name:
+        volumeMounts:
+        - name: redis
+          mountPath: /data
+  # PVC
+  volumeClaimTemplates:
+  - metadata:
+      name: redis
+    spec:
+      accessModes: [ "ReadWriteOnce" ]
+      storageClassName: "roboshop-ebs"
+      resources:
+        requests:
+          storage: 1Gi
